@@ -14,6 +14,10 @@ import {
   type ListProduct,
 } from "@/lib/woo";
 import { fetchCategoryBannerSettings } from "@/lib/categoryBannerDefaults";
+import {
+  fetchHeroSettings,
+  getActiveHeroSlides,
+} from "@/lib/heroDefaults";
 import { buildProductFilterOptions } from "@/lib/productFilters";
 import {
   buildPublicPageMetadata,
@@ -45,22 +49,68 @@ function resolveCategorySlug(
     .toLowerCase();
 }
 
+async function resolveHomeHeroOgImage(): Promise<string> {
+  try {
+    const hero = await fetchHeroSettings();
+    const url = getActiveHeroSlides(hero).find((slide) => slide.image.url)?.image
+      .url;
+    if (url) return url;
+  } catch {
+    // fallback to static hero
+  }
+  return "/images/hover/hero.jpg";
+}
+
+async function resolveCategoryFirstCardImage(
+  categorySlug: string,
+): Promise<string | undefined> {
+  try {
+    const [wooProducts, categories] = await Promise.all([
+      fetchAllProducts(),
+      fetchProductCategories(),
+    ]);
+    const listable = filterListableProducts(wooProducts);
+    const filtered = filterProductsByCategorySlug(
+      listable,
+      categories,
+      categorySlug,
+    );
+    const src = filtered[0]?.images?.[0]?.src;
+    if (src) return src;
+  } catch {
+    // fallback to hero
+  }
+  return undefined;
+}
+
 export async function generateMetadata({
   searchParams,
 }: {
   searchParams?: ProductsSearchParams;
 }): Promise<Metadata> {
-  const categorySeo = getProductCategorySeo(resolveCategorySlug(searchParams));
-  if (categorySeo) {
-    // Excel：分類頁 OG Title／Description 同 SEO；無需另設 OG 圖
-    return buildPublicPageMetadata({
-      title: categorySeo.title,
-      description: categorySeo.description,
-      path: categorySeo.path,
-      keywords: categorySeo.keywords,
-    });
+  const slug = resolveCategorySlug(searchParams);
+  const categorySeo = getProductCategorySeo(slug);
+
+  // 分類頁（非 ALL ITEMS）：社群預覽圖取該分類商品列表第一張商品卡的第一張圖
+  if (slug && slug !== "all") {
+    const image =
+      (await resolveCategoryFirstCardImage(slug)) ||
+      (await resolveHomeHeroOgImage());
+    if (categorySeo) {
+      return buildPublicPageMetadata({
+        title: categorySeo.title,
+        description: categorySeo.description,
+        path: categorySeo.path,
+        image,
+        keywords: categorySeo.keywords,
+      });
+    }
+    return buildPublicPageMetadataFromPath("/products", { image });
   }
-  return buildPublicPageMetadataFromPath("/products");
+
+  // ALL ITEMS：與首頁相同，使用首頁主視覺（第一張啟用輪播圖）
+  const heroImage = await resolveHomeHeroOgImage();
+  return buildPublicPageMetadataFromPath("/products", { image: heroImage });
 }
 
 type ProductsCategoryMeta = Record<
