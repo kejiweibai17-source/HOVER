@@ -36,6 +36,15 @@ function parseSaleInstant(value: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+/** Woo *_gmt 欄位為 UTC 但不帶時區，需補 Z 才不會被當成本地時間 */
+function parseSaleInstantGmt(value: string | null | undefined): number | null {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const withZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? raw : `${raw.replace(" ", "T")}Z`;
+  const ms = Date.parse(withZone);
+  return Number.isFinite(ms) ? ms : null;
+}
+
 function decodeBasicEntities(html: string): string {
   return html
     .replace(/&#(\d+);/g, (_, code) => {
@@ -95,19 +104,23 @@ export function parsePricesFromHtml(html: string | null | undefined): {
  * （Woo 在開始日前仍會回傳 sale_price，不可直接當現價。）
  */
 export function isWooSaleActive(raw: WooPriceFields, nowMs = Date.now()): boolean {
+  // 促銷日期優先：結束時間已過，即使 WooCommerce 快取仍標示 on_sale 也不視為促銷中
+  // （排程清除 cron 未執行時，_price／變體價格快取會殘留特價）
+  const from = raw.date_on_sale_from_gmt
+    ? parseSaleInstantGmt(raw.date_on_sale_from_gmt)
+    : parseSaleInstant(raw.date_on_sale_from);
+  const to = raw.date_on_sale_to_gmt
+    ? parseSaleInstantGmt(raw.date_on_sale_to_gmt)
+    : parseSaleInstant(raw.date_on_sale_to);
+  if (from != null && nowMs < from) return false;
+  if (to != null && nowMs > to) return false;
+
   const flag = raw.on_sale;
   if (flag === true || flag === 1 || flag === "1" || flag === "true") return true;
   if (flag === false || flag === 0 || flag === "0" || flag === "false") return false;
 
-  const from = parseSaleInstant(
-    raw.date_on_sale_from_gmt || raw.date_on_sale_from,
-  );
-  const to = parseSaleInstant(raw.date_on_sale_to_gmt || raw.date_on_sale_to);
-
   // 無 on_sale、也無排程：視為未促銷（避免誤顯示已排程折扣）
   if (from == null && to == null) return false;
-  if (from != null && nowMs < from) return false;
-  if (to != null && nowMs > to) return false;
   return (
     toNumber(raw.sale_price) != null ||
     parsePricesFromHtml(raw.price_html).sale != null
@@ -163,10 +176,13 @@ export function resolveWooPrices(
           ? salePrice
           : fieldPrice ?? 0;
 
+  // 非促銷中：一律以原價為現價，避免沿用已過期的 _price 快取（客人看到特價未還原）
   const price =
     salePrice != null
       ? salePrice
-      : fieldPrice ?? displayRegular;
+      : !onSale && displayRegular > 0
+        ? displayRegular
+        : fieldPrice ?? displayRegular;
 
   return {
     price,

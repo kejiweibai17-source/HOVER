@@ -16,6 +16,7 @@ import {
   validateMasterCouponForMeta,
 } from "@/lib/masterCoupons";
 import { checkCartStock } from "@/lib/validateCartStock";
+import { resolveWooPrices } from "@/lib/productPricing";
 import {
   cartQualifiesForProductFreeShipping,
   fetchShippingSettings,
@@ -259,7 +260,9 @@ async function fetchProductPricing(
     });
     if (!res.ok) return null;
     const product = await res.json();
-    const price = Number(product?.price);
+    // 與前台同一套價格判斷（促銷日期優先、過期特價一律還原原價）
+    const resolved = resolveWooPrices(product);
+    const price = resolved.price;
     if (!Number.isFinite(price) || price < 0) return null;
     const spec = extractSpecFromWcProduct(product);
     // 變體常只有尺寸屬性；顏色在父商品 hover_product_color
@@ -278,13 +281,12 @@ async function fetchProductPricing(
         // ignore parent lookup failures
       }
     }
-    const rawRegular = Number(product?.regular_price);
     const regularPrice =
-      Number.isFinite(rawRegular) && rawRegular > price ? rawRegular : price;
+      resolved.regularPrice > price ? resolved.regularPrice : price;
     return {
       price,
       regularPrice,
-      onSale: Boolean(product?.on_sale),
+      onSale: resolved.salePrice != null,
       size: spec.size,
       color: spec.color,
     };
