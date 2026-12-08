@@ -35,6 +35,7 @@ const PRIVATE_NOINDEX_PREFIXES = [
   "/verify-email",
   "/thank-you",
   "/preview",
+  "/product-preview",
   "/coming-soon",
   "/auth",
 ];

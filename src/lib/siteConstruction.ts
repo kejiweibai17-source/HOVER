@@ -29,6 +29,8 @@ export function getPreviewSecret(): string {
 export function isConstructionPassthrough(pathname: string): boolean {
   if (pathname === "/coming-soon") return true;
   if (pathname === "/preview" || pathname.startsWith("/preview/")) return true;
+  // 商品前台預覽：頁面本身以 HMAC 簽章把關（src/lib/productPreview.ts）
+  if (pathname.startsWith("/product-preview/")) return true;
 
   // 搜尋引擎／FB 審核政策頁
   if (

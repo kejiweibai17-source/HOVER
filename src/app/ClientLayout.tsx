@@ -31,6 +31,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const isComingSoon = pathname === "/coming-soon";
   const hideAnnouncement =
     pathname === "/cart" ||
+    pathname.startsWith("/product-preview/") ||
     (pathname.startsWith("/products/") && pathname !== "/products");
 
   useEffect(() => {

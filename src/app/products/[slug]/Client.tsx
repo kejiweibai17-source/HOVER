@@ -81,7 +81,11 @@ interface ProductProps {
     stock?: ProductStock;
   };
   faqs?: FAQ[];
+  /** 後台預覽（草稿等未上架商品）：不可加入購物車／收藏 */
+  preview?: boolean;
 }
+
+const PREVIEW_BLOCKED_MSG = "預覽模式：商品尚未上架，無法加入購物車或收藏";
 
 const MOCK_GALLERY = [
   "/images/hover/pdp-main-1.jpg",
@@ -560,7 +564,7 @@ function ProductDetailAccordions({
   );
 }
 
-export default function ProductClient({ product }: ProductProps) {
+export default function ProductClient({ product, preview = false }: ProductProps) {
   const router = useRouter();
   const params = useParams();
   const productSlug = typeof params.slug === "string" ? params.slug : "";
@@ -726,6 +730,10 @@ export default function ProductClient({ product }: ProductProps) {
 
   const handleToggleWishlist = async () => {
     if (wishlistPending) return;
+    if (preview) {
+      useToastStore.getState().show(PREVIEW_BLOCKED_MSG);
+      return;
+    }
     setWishlistPending(true);
     const loggedIn = await checkAuth();
     setWishlistPending(false);
@@ -746,6 +754,10 @@ export default function ProductClient({ product }: ProductProps) {
 
   const handleAddToCart = () => {
     if (!selectedSize || soldOut) return;
+    if (preview) {
+      useToastStore.getState().show(PREVIEW_BLOCKED_MSG);
+      return;
+    }
     const cartId = `${product.id}-${selectedColor}-${selectedSize}`;
     const existing = useCartStore
       .getState()

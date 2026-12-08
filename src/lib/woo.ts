@@ -472,12 +472,18 @@ export function filterProductsByCategorySlug(
 /** 商品／變體 ISR：60 秒（換圖後約 1 分鐘內同步；庫存仍走 /api/stock/check no-store） */
 const PRODUCT_REVALIDATE = 60;
 
-async function fetchProductVariations(productId: number) {
+async function fetchProductVariations(
+  productId: number,
+  { fresh = false }: { fresh?: boolean } = {},
+) {
   const { base } = getEnv();
   const url = withAuth(
     `${base}/wp-json/wc/v3/products/${productId}/variations?per_page=100&status=publish`,
   );
-  const res = await fetch(url, { next: { revalidate: PRODUCT_REVALIDATE } });
+  const res = await fetch(
+    url,
+    fresh ? { cache: "no-store" } : { next: { revalidate: PRODUCT_REVALIDATE } },
+  );
   if (!res.ok) return [];
   const data = (await res.json()) as any[];
   return Array.isArray(data) ? data : [];
@@ -486,6 +492,7 @@ async function fetchProductVariations(productId: number) {
 async function attachVariableProductData(
   product: WooProduct,
   raw: any,
+  { fresh = false }: { fresh?: boolean } = {},
 ): Promise<WooProduct> {
   const fromProduct = extractColorGalleriesFromWooProduct(raw);
 
@@ -493,7 +500,7 @@ async function attachVariableProductData(
     return { ...product, colorGalleries: fromProduct, variations: [] };
   }
 
-  const variationsRaw = await fetchProductVariations(product.id);
+  const variationsRaw = await fetchProductVariations(product.id, { fresh });
   const fromVariations = buildColorGalleriesFromVariations(variationsRaw);
   const colorGalleries = Object.keys(fromProduct).length
     ? mergeColorGalleries(fromProduct, fromVariations)
@@ -581,6 +588,75 @@ export async function fetchProductBySlug(slug: string) {
   }
 
   return null;
+}
+
+// 3b. 商品前台預覽：依 ID 抓「任何狀態」商品（草稿／待審／排程／私人），不快取
+export type PreviewProduct = {
+  product: WooProduct;
+  /** Woo 狀態：draft | pending | private | future | publish */
+  status: string;
+  /** 排程商品的預定上架時間（GMT ISO，無則 null） */
+  scheduledAtGmt: string | null;
+  editUrl: string;
+};
+
+export async function fetchProductByIdForPreview(
+  id: number,
+): Promise<PreviewProduct | null> {
+  const { base } = getEnv();
+  const res = await fetch(withAuth(`${base}/wp-json/wc/v3/products/${id}`), {
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const raw = await res.json();
+  if (!raw?.id) return null;
+
+  let product = mapWoo(raw) as WooProduct;
+  try {
+    product = await attachVariableProductData(product, raw, { fresh: true });
+  } catch (error) {
+    console.error("[woo] 預覽商品變體讀取失敗，改顯示基本資料：", error);
+  }
+
+  const status = String(raw.status || "draft");
+  return {
+    product,
+    status,
+    scheduledAtGmt:
+      status === "future" && raw.date_created_gmt
+        ? `${raw.date_created_gmt}Z`
+        : null,
+    editUrl: `${base}/wp-admin/post.php?post=${id}&action=edit`,
+  };
+}
+
+/** 將商品狀態改為「已發布」；排程商品一併把上架時間改成現在，避免 WP 又轉回排程 */
+export async function publishProductById(
+  id: number,
+): Promise<{ ok: true; slug: string } | { ok: false; message: string }> {
+  const { base } = getEnv();
+  const body: Record<string, string> = { status: "publish" };
+  const current = await fetchProductByIdForPreview(id);
+  if (!current) return { ok: false, message: "找不到這個商品，可能已被刪除。" };
+  if (current.status === "future") {
+    body.date_created_gmt = new Date().toISOString().slice(0, 19);
+  }
+
+  const res = await fetch(withAuth(`${base}/wp-json/wc/v3/products/${id}`), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.status !== "publish") {
+    const reason =
+      res.status === 401 || res.status === 403
+        ? "WooCommerce API 金鑰沒有「寫入」權限，請到後台改成 Read/Write，或回後台手動發布。"
+        : String(data?.message || `發布失敗（HTTP ${res.status}）`);
+    return { ok: false, message: reason };
+  }
+  return { ok: true, slug: String(data.slug || current.product.slug || "") };
 }
 
 // 4. 抓取所有 Slugs (用於 generateStaticParams)

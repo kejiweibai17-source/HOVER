@@ -5,6 +5,7 @@ import ProductClient from "./Client";
 import { pickWpSizeUrl, toOptimizedImageUrl } from "@/lib/listImageUrl";
 import { productDetailGallerySources } from "@/lib/productCardImages";
 import { stripHtmlToText } from "@/lib/utils";
+import { toProductClientProps } from "@/lib/productClientProps";
 import { fetchShippingSettings } from "@/lib/shippingDefaults";
 import { normalizeStorefrontSlug } from "@/lib/productColors";
 
@@ -245,18 +246,8 @@ export default async function ProductPage({ params }) {
   }
 
   const productFAQs = getProductFAQs(woo.name, shipping.freeShipThreshold);
-  // 內頁大圖：WP sizes → Photon（小檔）；OptimizedImage 404 時回退原圖。
-  const schemaImages = Array.isArray(woo.images)
-    ? productDetailGallerySources(woo.images)
-        .map((i) => {
-          if (!i?.src) return "";
-          return toOptimizedImageUrl(
-            pickWpSizeUrl(i.sizes, "pdp", "") || i.src,
-            "pdp",
-          );
-        })
-        .filter(Boolean)
-    : [];
+  const clientProduct = toProductClientProps(woo);
+  const schemaImages = clientProduct.images;
 
   const pureDescription = stripHtmlToText(
     woo.short_description || woo.description || "",
@@ -423,31 +414,7 @@ export default async function ProductPage({ params }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaBreadcrumb) }}
       />
 
-      <ProductClient
-        faqs={productFAQs}
-        product={{
-          id: String(woo.id),
-          name: woo.name,
-          subname: "",
-          price: Number(woo.price || 0),
-          regularPrice: Number(woo.regular_price || woo.price || 0),
-          salePrice: woo.sale_price ? Number(woo.sale_price) : null,
-          shortDescription: woo.short_description || "",
-          description: woo.description || "",
-          images: schemaImages,
-          attributes: woo.attributes || [],
-          acf: woo.acf || null,
-          sizeGuide: woo.sizeGuide,
-          washingInstructions: woo.washingInstructions,
-          colors: woo.colors,
-          sizes: woo.sizes,
-          colorGalleries: woo.colorGalleries,
-          variations: woo.variations,
-          defaultAttributes: woo.defaultAttributes,
-          productColor: woo.productColor,
-          stock: woo.stock,
-        }}
-      />
+      <ProductClient faqs={productFAQs} product={clientProduct} />
     </>
   );
 }
