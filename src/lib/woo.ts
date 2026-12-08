@@ -595,7 +595,7 @@ export type PreviewProduct = {
   product: WooProduct;
   /** Woo 狀態：draft | pending | private | future | publish */
   status: string;
-  /** 排程商品的預定上架時間（GMT ISO，無則 null） */
+  /** 未上架商品的預定上架時間（發布日期在未來；ISO，無則 null） */
   scheduledAtGmt: string | null;
   editUrl: string;
 };
@@ -622,25 +622,35 @@ export async function fetchProductByIdForPreview(
   return {
     product,
     status,
-    scheduledAtGmt:
-      status === "future" && raw.date_created_gmt
-        ? `${raw.date_created_gmt}Z`
-        : null,
+    scheduledAtGmt: status === "publish" ? null : futureGmtIso(raw.date_created_gmt),
     editUrl: `${base}/wp-admin/post.php?post=${id}&action=edit`,
   };
 }
 
-/** 將商品狀態改為「已發布」；排程商品一併把上架時間改成現在，避免 WP 又轉回排程 */
+/** Woo 的 date_created_gmt（無時區字尾）→ ISO；不在未來則回 null */
+function futureGmtIso(value: unknown): string | null {
+  if (!value) return null;
+  const t = new Date(`${String(value)}Z`).getTime();
+  return Number.isFinite(t) && t > Date.now() ? new Date(t).toISOString() : null;
+}
+
+export type PublishProductResult =
+  | { ok: true; status: "publish"; slug: string }
+  | { ok: true; status: "future"; slug: string; scheduledAtGmt: string | null }
+  | { ok: false; message: string };
+
+/**
+ * 發布商品。
+ * - now=false：依後台設定的發布日期；日期在未來時 WP 會轉為「排程」
+ * - now=true ：發布日期改為現在，立即上架
+ */
 export async function publishProductById(
   id: number,
-): Promise<{ ok: true; slug: string } | { ok: false; message: string }> {
+  { now = false }: { now?: boolean } = {},
+): Promise<PublishProductResult> {
   const { base } = getEnv();
   const body: Record<string, string> = { status: "publish" };
-  const current = await fetchProductByIdForPreview(id);
-  if (!current) return { ok: false, message: "找不到這個商品，可能已被刪除。" };
-  if (current.status === "future") {
-    body.date_created_gmt = new Date().toISOString().slice(0, 19);
-  }
+  if (now) body.date_created_gmt = new Date().toISOString().slice(0, 19);
 
   const res = await fetch(withAuth(`${base}/wp-json/wc/v3/products/${id}`), {
     method: "PUT",
@@ -649,14 +659,31 @@ export async function publishProductById(
     cache: "no-store",
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok || data?.status !== "publish") {
-    const reason =
-      res.status === 401 || res.status === 403
-        ? "WooCommerce API 金鑰沒有「寫入」權限，請到後台改成 Read/Write，或回後台手動發布。"
-        : String(data?.message || `發布失敗（HTTP ${res.status}）`);
-    return { ok: false, message: reason };
+
+  if (res.status === 401 || res.status === 403) {
+    return {
+      ok: false,
+      message: "WooCommerce API 金鑰沒有「寫入」權限，請到後台改成 Read/Write，或回後台手動發布。",
+    };
   }
-  return { ok: true, slug: String(data.slug || current.product.slug || "") };
+  if (!res.ok || !data) {
+    return {
+      ok: false,
+      message: String(data?.message || `後台沒有正確回應（HTTP ${res.status}），請回後台手動發布。`),
+    };
+  }
+
+  const slug = String(data.slug || "");
+  if (data.status === "publish") return { ok: true, status: "publish", slug };
+  if (data.status === "future") {
+    return {
+      ok: true,
+      status: "future",
+      slug,
+      scheduledAtGmt: futureGmtIso(data.date_created_gmt),
+    };
+  }
+  return { ok: false, message: `發布未完成，目前狀態為「${data.status}」，請回後台確認。` };
 }
 
 // 4. 抓取所有 Slugs (用於 generateStaticParams)

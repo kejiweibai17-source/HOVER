@@ -10,7 +10,7 @@
  *
  * 後台效果：
  * - 商品編輯頁右上「預覽」按鈕 → 改開 Next.js 前台預覽頁
- * - 商品編輯頁右側「HOVER 前台預覽」區塊：前台預覽、複製唯讀分享連結
+ * - 商品編輯頁右側「HOVER 前台預覽」區塊：前台預覽、直接發布上架
  * - 商品列表每列多一個「前台預覽」
  *
  * 連結格式：{前台}/product-preview/{ID}?exp={unix秒}&scope={view|publish}&sig={hex}
@@ -103,48 +103,53 @@ function hpp_render_meta_box($post): void
         return;
     }
 
-    $edit_url  = hpp_preview_url((int) $post->ID, hpp_scope_for_current_user());
-    $share_url = hpp_preview_url((int) $post->ID, 'view');
-    $published = $post->post_status === 'publish';
+    $edit_url    = hpp_preview_url((int) $post->ID, hpp_scope_for_current_user());
+    $published   = $post->post_status === 'publish';
+    $can_publish = !$published && current_user_can('publish_products');
     ?>
     <p style="margin-top:0">
-        <a href="<?php echo esc_url($edit_url); ?>" target="_blank" rel="noopener" class="button button-primary" style="width:100%;text-align:center">
+        <a href="<?php echo esc_url($edit_url); ?>" target="_blank" rel="noopener" class="button" style="width:100%;text-align:center">
             在前台預覽
         </a>
     </p>
+    <?php if ($can_publish) : ?>
     <p>
-        <button type="button" class="button" id="hpp-copy" data-url="<?php echo esc_attr($share_url); ?>" style="width:100%">
-            複製唯讀分享連結（7 天）
+        <button type="button" class="button button-primary" id="hpp-publish" style="width:100%">
+            直接發布上架
         </button>
     </p>
+    <?php endif; ?>
     <p class="description" style="margin-bottom:0">
-        預覽顯示的是<strong>已儲存</strong>的內容。
         <?php if ($published) : ?>
-            此商品已發布：修改後請先按「更新」再預覽。
+            此商品已上架。預覽顯示的是<strong>已儲存</strong>的內容，修改後請先按「更新」再預覽。
         <?php else : ?>
-            修改後請先按「儲存草稿」再預覽；確認無誤可直接在預覽頁按「發布上架」。
+            目前客人看不到此商品。預覽確認無誤後，按「直接發布上架」即會儲存並上架。
         <?php endif; ?>
-        分享連結只能看、不能發布。
     </p>
+    <?php if ($can_publish) : ?>
     <script>
     (function () {
-        var btn = document.getElementById('hpp-copy');
+        var btn = document.getElementById('hpp-publish');
         if (!btn) return;
         btn.addEventListener('click', function () {
-            var url = btn.getAttribute('data-url');
-            var done = function () {
-                var old = btn.textContent;
-                btn.textContent = '已複製 ✓';
-                setTimeout(function () { btn.textContent = old; }, 1600);
-            };
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(url).then(done, function () { window.prompt('複製此連結：', url); });
-            } else {
-                window.prompt('複製此連結：', url);
+            var wpPublish = document.getElementById('publish');
+            if (!wpPublish) {
+                alert('找不到 WordPress 發布按鈕，請改用右上「發布」區塊。');
+                return;
             }
+            // 排程日期在未來時，WP 會改成「排程」而不是立即上架
+            var label = (wpPublish.value || '').trim();
+            var msg = /排程|Schedule/i.test(label)
+                ? '此商品設定了未來的發布時間，按下後會「排程」上架，不會立即出現在前台。確定嗎？'
+                : '確定要發布上架嗎？發布後客人就能在前台看到並購買此商品。';
+            if (!window.confirm(msg)) return;
+            btn.disabled = true;
+            btn.textContent = '發布中…';
+            wpPublish.click();
         });
     })();
     </script>
+    <?php endif; ?>
     <?php
 }
 

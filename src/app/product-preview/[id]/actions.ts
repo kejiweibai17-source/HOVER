@@ -2,19 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { verifyPreviewToken } from "@/lib/productPreview";
-import { publishProductById } from "@/lib/woo";
+import { publishProductById, type PublishProductResult } from "@/lib/woo";
 
-export type PublishResult =
-  | { ok: true; slug: string }
-  | { ok: false; message: string };
-
-/** 預覽列「發布上架」：重新驗證簽章，僅 scope=publish 的連結可用 */
+/**
+ * 預覽列「發布」：重新驗證簽章，僅 scope=publish 的連結可用
+ * now=true 立即上架；false 依後台發布日期（未來日期 → 排程）
+ */
 export async function publishPreviewProduct(input: {
   id: number;
   exp: number;
   scope: string;
   sig: string;
-}): Promise<PublishResult> {
+  now: boolean;
+}): Promise<PublishProductResult> {
   const verified = verifyPreviewToken(input);
   if (!verified.ok) {
     return {
@@ -26,15 +26,16 @@ export async function publishPreviewProduct(input: {
     };
   }
   if (verified.token.scope !== "publish") {
-    return { ok: false, message: "這是唯讀分享連結，無法發布。" };
+    return { ok: false, message: "這是唯讀連結，無法發布。" };
   }
 
-  const result = await publishProductById(verified.token.id);
-  if (!result.ok) return result;
+  const result = await publishProductById(verified.token.id, { now: input.now });
 
-  // 商品頁、列表、首頁都有 ISR，發布後立即刷新
-  if (result.slug) revalidatePath(`/products/${result.slug}`);
-  revalidatePath("/products");
-  revalidatePath("/");
+  // 已上架才需要刷新前台 ISR；排程商品到時間由 WP 轉為上架，前台 60 秒內同步
+  if (result.ok && result.status === "publish") {
+    if (result.slug) revalidatePath(`/products/${result.slug}`);
+    revalidatePath("/products");
+    revalidatePath("/");
+  }
   return result;
 }
