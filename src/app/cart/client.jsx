@@ -1344,7 +1344,8 @@ function PromotionOfferCard({
           <p className="mt-1 text-[11px] text-[#c90000]">{stockBlock}</p>
         ) : promotion.remaining > 0 && promotion.inStock ? (
           <p className="mt-1 text-[11px] text-[#888]">
-            再消費 {currency(promotion.remaining)} 即可選擇
+            {isScopedPromotion(promotion) ? "再購買指定商品" : "再消費"}{" "}
+            {currency(promotion.remaining)} 即可選擇
           </p>
         ) : null}
       </div>
@@ -1415,6 +1416,14 @@ function PromotionOfferCard({
   );
 }
 
+/** 活動有設定「限定商品／限定分類」（非全館） */
+function isScopedPromotion(promotion) {
+  return (
+    (promotion?.includeProductIds?.length || 0) > 0 ||
+    (promotion?.includeCategoryIds?.length || 0) > 0
+  );
+}
+
 function PromotionOffers({
   promotions = [],
   selectedPromotions = [],
@@ -1423,11 +1432,19 @@ function PromotionOffers({
   onQuantity,
   onSelectVariant,
 }) {
-  const giftPromotions = promotions.filter((item) => item.type === "gift");
-  const addonPromotions = promotions.filter((item) => item.type === "addon");
+  const selectedIds = new Set(selectedPromotions.map((item) => item.id));
+  // 限定商品／分類的活動：購物袋裡沒有任何指定商品時不顯示，
+  // 避免出現「再消費 NT$1」但買其他商品永遠不會達標的誤導。全館活動照常顯示。
+  const visible = promotions.filter(
+    (item) =>
+      !isScopedPromotion(item) ||
+      Number(item.qualifyingSubtotal) > 0 ||
+      selectedIds.has(item.id),
+  );
+  const giftPromotions = visible.filter((item) => item.type === "gift");
+  const addonPromotions = visible.filter((item) => item.type === "addon");
   if (!giftPromotions.length && !addonPromotions.length) return null;
 
-  const selectedIds = new Set(selectedPromotions.map((item) => item.id));
   const sections = [
     { key: "gift", title: "滿額贈", items: giftPromotions },
     { key: "addon", title: "加價購", items: addonPromotions },
