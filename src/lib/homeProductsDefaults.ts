@@ -1,3 +1,6 @@
+import { fetchProductSwatchInfo } from "./woo";
+import { resolveSwatchHex } from "./productColors";
+
 export type HomeCarouselProduct = {
   id: number | string;
   slug?: string;
@@ -126,6 +129,34 @@ function normalizeList(raw: unknown): HomeCarouselProduct[] {
     .filter((item): item is HomeCarouselProduct => Boolean(item));
 }
 
+/**
+ * 首頁商品 API 的色碼是 WP 依顏色名稱「猜」的（例：炭灰 → #cccccc），
+ * 和商品頁使用的後台「顏色色票」不一致。這裡改用後台色票色碼覆蓋；
+ * 查不到時保留原本的色碼。
+ */
+async function applyConfiguredSwatches(
+  lists: HomeCarouselProduct[][],
+): Promise<HomeCarouselProduct[][]> {
+  const ids = lists.flat().map((p) => Number(p.id)).filter(Boolean);
+  if (!ids.length) return lists;
+  let info: Awaited<ReturnType<typeof fetchProductSwatchInfo>>;
+  try {
+    info = await fetchProductSwatchInfo(ids);
+  } catch (error) {
+    console.error("[home-products] 色票讀取失敗，沿用原色碼:", error);
+    return lists;
+  }
+  return lists.map((list) =>
+    list.map((product) => {
+      const row = info.get(Number(product.id));
+      if (!row) return product;
+      const label = product.colorLabel || row.productColor;
+      const hex = label ? resolveSwatchHex(label, row.swatches) : null;
+      return hex ? { ...product, colorLabel: label, colorHex: hex } : product;
+    }),
+  );
+}
+
 export async function fetchHomeCarouselProducts(): Promise<{
   newArrivals: HomeCarouselProduct[];
   bestSeller: HomeCarouselProduct[];
@@ -147,16 +178,15 @@ export async function fetchHomeCarouselProducts(): Promise<{
       return empty;
     }
 
-    return {
-      newArrivals:
-        raw.newArrivals?.enabled === false
-          ? []
-          : normalizeList(raw.newArrivals?.products),
-      bestSeller:
-        raw.bestSeller?.enabled === false
-          ? []
-          : normalizeList(raw.bestSeller?.products),
-    };
+    const [newArrivals, bestSeller] = await applyConfiguredSwatches([
+      raw.newArrivals?.enabled === false
+        ? []
+        : normalizeList(raw.newArrivals?.products),
+      raw.bestSeller?.enabled === false
+        ? []
+        : normalizeList(raw.bestSeller?.products),
+    ]);
+    return { newArrivals, bestSeller };
   } catch (error) {
     console.error("[home-products] 讀取失敗，區塊改為空白:", error);
     return empty;

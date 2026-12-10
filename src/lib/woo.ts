@@ -686,6 +686,42 @@ export async function publishProductById(
   return { ok: false, message: `發布未完成，目前狀態為「${data.status}」，請回後台確認。` };
 }
 
+// 3c. 批次讀取商品「顏色色票」設定（後台色票色碼，與商品頁一致）
+export type ProductSwatchInfo = {
+  /** 本商品顏色（hover_product_color） */
+  productColor: string;
+  /** 顏色名稱 → 色碼（可為雙色字串） */
+  swatches: Record<string, string>;
+};
+
+export async function fetchProductSwatchInfo(
+  ids: number[],
+  { revalidate = 300 }: { revalidate?: number } = {},
+): Promise<Map<number, ProductSwatchInfo>> {
+  const out = new Map<number, ProductSwatchInfo>();
+  const unique = Array.from(
+    new Set(ids.filter((id) => Number.isInteger(id) && id > 0)),
+  ).slice(0, 100);
+  if (!unique.length) return out;
+
+  const { base } = getEnv();
+  const url = withAuth(
+    `${base}/wp-json/wc/v3/products?include=${unique.join(",")}&per_page=${unique.length}&_fields=id,hover_color_swatches,hover_product_color,meta_data`,
+  );
+  const res = await fetch(url, { next: { revalidate } });
+  if (!res.ok) return out;
+  const rows = (await res.json()) as any[];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const id = Number(row?.id);
+    if (!id) continue;
+    out.set(id, {
+      productColor: String(row?.hover_product_color || "").trim(),
+      swatches: extractColorSwatchesFromWooProduct(row),
+    });
+  }
+  return out;
+}
+
 // 4. 抓取所有 Slugs (用於 generateStaticParams)
 export async function fetchAllProductSlugs({
   perPage = 100,
