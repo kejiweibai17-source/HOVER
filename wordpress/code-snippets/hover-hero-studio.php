@@ -9,9 +9,7 @@
  *
  * 每張 slide 可選「圖片」或「影片」呈現。
  * 影片改為媒體庫上傳（上限 85MB；支援 MP4／WebM／MOV／M4V 等常見格式）。
- * 圖片支援桌機／手機分開上傳與強制裁切預覽（桌機 21:9、手機 3:4）。
- * 比例對齊前台 HoverHero：桌機高度＝螢幕高−選單（常見螢幕約 2.1～2.5:1）、手機高度＝78vh（約 3:4），
- * 圖片 object-fit: cover、靠上對齊；後台縮圖與即時預覽用同樣規則，所見即前台。
+ * 圖片支援桌機／手機分開上傳與強制裁切預覽（桌機 16:9、手機 9:16）。
  *
  * REST API（給 Next.js）：
  * GET /wp-json/hover/v1/hero
@@ -490,8 +488,7 @@ function hhs_render_page(): void
                             </div>
                             <div class="hhs-preview-body">
                                 <div class="hhs-mock-hero is-desktop" id="hhs-live-preview" data-mode="desktop"></div>
-                                <p class="hhs-preview-ratio" id="hhs-preview-ratio">桌機預覽 · 21:9</p>
-                                <p class="hhs-preview-hint" id="hhs-preview-hint"></p>
+                                <p class="hhs-preview-ratio" id="hhs-preview-ratio">桌機預覽 · 16:9</p>
                             </div>
                             <div class="hhs-preview-foot">
                                 <span id="hhs-preview-dots"></span>
@@ -599,10 +596,10 @@ function hhs_print_admin_styles(): void
             font-weight: 500; color: #646970; margin-left: 4px;
         }
         .hover-hero-admin .hhs-thumb {
-            position: relative; aspect-ratio: 21/9; border-radius: 6px; border: 1px dashed #c3c4c7;
+            position: relative; aspect-ratio: 16/9; border-radius: 6px; border: 1px dashed #c3c4c7;
             background: #f6f7f7; overflow: hidden; display: flex; align-items: center; justify-content: center;
         }
-        .hover-hero-admin .hhs-thumb.is-mobile { aspect-ratio: 3/4; max-width: 200px; }
+        .hover-hero-admin .hhs-thumb.is-mobile { aspect-ratio: 9/16; max-width: 168px; }
         .hover-hero-admin .hhs-thumb img,
         .hover-hero-admin .hhs-thumb video { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; background: #111; }
         .hover-hero-admin .hhs-thumb-empty { font-size: 11px; color: #646970; text-align: center; padding: 8px; }
@@ -642,11 +639,11 @@ function hhs_print_admin_styles(): void
             padding: 16px; background: #eef2f6; display: flex; flex-direction: column; align-items: center; gap: 10px;
         }
         .hover-hero-admin .hhs-mock-hero {
-            position: relative; width: 100%; aspect-ratio: 21/9; border-radius: 6px;
+            position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 6px;
             overflow: hidden; background: #ddd; box-shadow: 0 8px 24px rgba(0,0,0,.12);
         }
         .hover-hero-admin .hhs-mock-hero.is-mobile {
-            width: 240px; aspect-ratio: 3/4; border-radius: 18px;
+            width: 220px; aspect-ratio: 9/16; border-radius: 18px;
             border: 3px solid #1d2327;
         }
         .hover-hero-admin .hhs-mock-hero img,
@@ -654,14 +651,8 @@ function hhs_print_admin_styles(): void
         .hover-hero-admin .hhs-mock-hero iframe {
             width: 100%; height: 100%; object-fit: cover; object-position: top; border: 0;
         }
-        /* 前台影片置中裁切、圖片靠上裁切 */
-        .hover-hero-admin .hhs-mock-hero video,
-        .hover-hero-admin .hhs-mock-hero iframe { object-position: center; }
         .hover-hero-admin .hhs-preview-ratio {
             margin: 0; font-size: 11px; color: #646970; letter-spacing: .04em;
-        }
-        .hover-hero-admin .hhs-preview-hint {
-            margin: 0; font-size: 11px; line-height: 1.6; color: #8c8f94; text-align: center;
         }
         .hover-hero-admin .hhs-mock-cta {
             position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%);
@@ -863,11 +854,10 @@ function hhs_admin_footer_script(): void
         }
 
         function cropConfig(target){
-            // 對齊前台主圖實際顯示比例（見檔案開頭說明）
             if (target === 'mobile') {
-                return { ratio: 3/4, label: '3:4', w: 1200, h: 1600, maxW: 1200 };
+                return { ratio: 9/16, label: '9:16', w: 1080, h: 1920, maxW: 1080 };
             }
-            return { ratio: 21/9, label: '21:9', w: 2520, h: 1080, maxW: 2520 };
+            return { ratio: 16/9, label: '16:9', w: 1920, h: 1080, maxW: 1920 };
         }
 
         function openCropFrame(index, target){
@@ -994,7 +984,7 @@ function hhs_admin_footer_script(): void
             }
 
             if (poster) {
-                return '<img src="'+esc(poster)+'" alt=""><span class="hhs-thumb-badge">21:9</span>';
+                return '<img src="'+esc(poster)+'" alt=""><span class="hhs-thumb-badge">16:9</span>';
             }
             return '<div class="hhs-thumb-empty">尚未選桌機圖</div>';
         }
@@ -1002,7 +992,7 @@ function hhs_admin_footer_script(): void
         function mobileThumbHtml(slide){
             var url = resolveMobileImage(slide);
             if (url) {
-                var badge = (slide.imageMobile && slide.imageMobile.url) ? '3:4' : '沿用桌機';
+                var badge = (slide.imageMobile && slide.imageMobile.url) ? '9:16' : '沿用桌機';
                 return '<img src="'+esc(url)+'" alt=""><span class="hhs-thumb-badge">'+badge+'</span>';
             }
             return '<div class="hhs-thumb-empty">尚未選手機圖<br><span style="opacity:.75">可留空沿用桌機</span></div>';
@@ -1046,7 +1036,7 @@ function hhs_admin_footer_script(): void
                 html += '<div class="hhs-slide-body">';
                 html += '<div class="hhs-media-row">';
                 html += '<div class="hhs-media-col">';
-                html += '<span class="hhs-media-col-label">桌機主圖 <span>裁切 21:9</span></span>';
+                html += '<span class="hhs-media-col-label">桌機主圖 <span>裁切 16:9</span></span>';
                 html += '<div class="hhs-thumb" data-thumb="'+i+'">'+desktopThumbHtml(slide)+'</div>';
                 html += desktopMeta;
                 html += '<div class="hhs-media-actions">';
@@ -1059,7 +1049,7 @@ function hhs_admin_footer_script(): void
                 html += '<button type="button" class="button button-small hhs-clear-desktop" data-index="'+i+'">清除</button>';
                 html += '</div></div>';
                 html += '<div class="hhs-media-col">';
-                html += '<span class="hhs-media-col-label">'+(isVideo ? '手機海報圖' : '手機主圖')+' <span>裁切 3:4</span></span>';
+                html += '<span class="hhs-media-col-label">'+(isVideo ? '手機海報圖' : '手機主圖')+' <span>裁切 9:16</span></span>';
                 html += '<div class="hhs-thumb is-mobile" data-thumb-mobile="'+i+'">'+mobileThumbHtml(slide)+'</div>';
                 html += mobileMeta;
                 html += '<div class="hhs-media-actions">';
@@ -1077,7 +1067,7 @@ function hhs_admin_footer_script(): void
                 html += '</div>';
                 html += '<p class="description" style="margin:6px 0 0">'+(isVideo
                     ? ('請用「上傳／選擇影片」選檔，上限 '+VIDEO_MAX_MB+'MB。系統保留原始畫質、不做轉碼。支援 MP4、WebM、MOV、M4V、OGV、MPEG、3GP；建議 H.264 MP4。')
-                    : '桌機建議寬 2520 以上（21:9）；手機建議 1200×1600（3:4）。人物主體（含腳）請離上下邊緣留一點空間，可於右側切換預覽確認。')+'</p></div>';
+                    : '桌機建議 1920×1080；手機建議 1080×1920。可於右側切換預覽確認裁切。')+'</p></div>';
                 if (isVideo && yt) {
                     html += '<div class="notice notice-warning inline" style="margin:0 0 12px"><p style="margin:0">此張仍是舊的 YouTube 連結。請改上傳影片檔後儲存，前台才會改為自架影片。</p></div>';
                 }
@@ -1111,13 +1101,8 @@ function hhs_admin_footer_script(): void
             $preview.attr('data-mode', previewMode);
             $('#hhs-preview-ratio').text(
                 previewMode === 'mobile'
-                    ? '手機預覽 · 3:4（對齊前台手機主圖）'
-                    : '桌機預覽 · 21:9（對齊前台桌機主圖）'
-            );
-            $('#hhs-preview-hint').text(
-                previewMode === 'mobile'
-                    ? '前台高度約為手機螢幕的 78%，不同手機會左右多裁一些。'
-                    : '前台高度＝螢幕高度扣掉選單，寬螢幕會從下緣多裁一些；舊的 16:9 圖片下方會被裁掉，建議重新裁切。'
+                    ? '手機預覽 · 9:16（對齊前台直式主圖）'
+                    : '桌機預覽 · 16:9（對齊前台橫式主圖）'
             );
 
             var slides = activeSlides();
