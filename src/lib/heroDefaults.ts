@@ -332,6 +332,22 @@ function getWordPressBase(): string {
   );
 }
 
+/** 靜態備援圖（後台主視覺讀取失敗時才使用） */
+export const STATIC_OG_IMAGE = "/images/hover/hero.jpg";
+
+/** 社群預覽圖：首頁主視覺（第一張啟用、有圖片的輪播）；讀不到時用靜態備援圖 */
+export async function resolveHomeHeroOgImage(): Promise<string> {
+  try {
+    const hero = await fetchHeroSettings();
+    const url = getActiveHeroSlides(hero).find((slide) => slide.image.url)?.image
+      .url;
+    if (url) return url;
+  } catch {
+    // fallback to static hero
+  }
+  return STATIC_OG_IMAGE;
+}
+
 export async function fetchHeroSettings(): Promise<HeroSettings> {
   const base = getWordPressBase();
   if (!base) return FALLBACK_HERO;

@@ -15,8 +15,7 @@ import {
 } from "@/lib/woo";
 import { fetchCategoryBannerSettings } from "@/lib/categoryBannerDefaults";
 import {
-  fetchHeroSettings,
-  getActiveHeroSlides,
+  resolveHomeHeroOgImage,
 } from "@/lib/heroDefaults";
 import { buildProductFilterOptions } from "@/lib/productFilters";
 import {
@@ -49,17 +48,6 @@ function resolveCategorySlug(
     .toLowerCase();
 }
 
-async function resolveHomeHeroOgImage(): Promise<string> {
-  try {
-    const hero = await fetchHeroSettings();
-    const url = getActiveHeroSlides(hero).find((slide) => slide.image.url)?.image
-      .url;
-    if (url) return url;
-  } catch {
-    // fallback to static hero
-  }
-  return "/images/hover/hero.jpg";
-}
 
 async function resolveCategoryFirstCardImage(
   categorySlug: string,

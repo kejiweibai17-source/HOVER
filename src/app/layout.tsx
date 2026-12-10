@@ -1,6 +1,7 @@
 // app/layout.tsx  — Server Component root layout (App Router)
 import type { Metadata } from "next";
 import { isConstructionModeEnabled } from "@/lib/siteConstruction";
+import { resolveHomeHeroOgImage } from "@/lib/heroDefaults";
 import {
   INDEXABLE_ROBOTS,
   NOINDEX_ROBOTS,
@@ -17,6 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const constructionOn = isConstructionModeEnabled();
   const siteUrl = getSiteUrl();
   const home = getPublicPageSeo("/");
+  // 全站預設社群預覽圖＝首頁主視覺（登入、註冊、會員中心等未自訂預覽圖的頁面都會沿用）
+  const ogImage = await resolveHomeHeroOgImage();
 
   return {
     metadataBase: new URL(siteUrl),
@@ -34,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: home.description,
       images: [
         {
-          url: "/images/hover/hero.jpg",
+          url: ogImage,
           alt: "HOVER 品牌主視覺",
         },
       ],
@@ -43,7 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title: home.title,
       description: home.description,
-      images: ["/images/hover/hero.jpg"],
+      images: [ogImage],
     },
     icons: {
       icon: [
