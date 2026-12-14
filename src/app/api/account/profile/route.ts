@@ -13,6 +13,10 @@ import {
   netOrderTotal,
 } from "@/lib/membership";
 import { grantBirthdayGiftIfEligible } from "@/lib/birthdayGift";
+import {
+  customerDisplayName,
+  sendPasswordChangedMail,
+} from "@/lib/passwordChangedMail";
 import { resolveLinkedProviders } from "@/lib/socialAccount";
 
 export const dynamic = "force-dynamic";
@@ -816,6 +820,11 @@ export async function PATCH(req: Request) {
         { status: updateRes.status },
       );
     }
+
+    await sendPasswordChangedMail({
+      email: String(customer?.email || email),
+      name: customerDisplayName(customer),
+    });
 
     return NextResponse.json({ ok: true, message: "密碼修改成功" });
   } catch (error) {

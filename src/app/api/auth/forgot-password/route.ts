@@ -144,7 +144,7 @@ export async function POST(req: Request) {
       from: mailFromHeader(),
       replyTo: mailReplyTo(),
       to: email,
-      subject: "HOVER – 重設密碼連結",
+      subject: "HOVER｜重設密碼連結",
       text,
       html,
     });

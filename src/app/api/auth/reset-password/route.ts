@@ -1,6 +1,10 @@
 // src/app/api/auth/reset-password/route.ts
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
+import {
+  customerDisplayName,
+  sendPasswordChangedMail,
+} from "@/lib/passwordChangedMail";
 
 export const runtime = "nodejs";
 
@@ -109,6 +113,12 @@ export async function POST(req: Request) {
         { status: 500 }
       );
     }
+
+    const updated = await res.json().catch(() => null);
+    await sendPasswordChangedMail({
+      email: String(updated?.email || payload.email),
+      name: customerDisplayName(updated),
+    });
 
     return NextResponse.json(
       { ok: true, message: "密碼已重設成功。" },
