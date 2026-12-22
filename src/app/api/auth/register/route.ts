@@ -191,26 +191,26 @@ export async function POST(req: Request) {
     }
 
     if (!fullName) {
-      return NextResponse.json({ message: "請填寫姓名" }, { status: 400 });
+      return NextResponse.json({ message: "請填寫姓名", code: "name_missing" }, { status: 400 });
     }
 
     if (!email || !password) {
       return NextResponse.json(
-        { message: "缺少 email 或 password" },
+        { message: "缺少 email 或 password", code: "missing_fields" },
         { status: 400 }
       );
     }
 
     if (password.length < 8) {
       return NextResponse.json(
-        { message: "密碼至少需要 8 碼" },
+        { message: "密碼至少需要 8 碼", code: "password_too_short" },
         { status: 400 }
       );
     }
 
     if (birthday && !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
       return NextResponse.json(
-        { message: "生日格式請使用 YYYY-MM-DD" },
+        { message: "生日格式請使用 YYYY-MM-DD", code: "birthday_invalid" },
         { status: 400 }
       );
     }
@@ -220,7 +220,7 @@ export async function POST(req: Request) {
     const phone = normalizeTwPhone(phoneRaw);
     if (!isValidTwMobile(phone)) {
       return NextResponse.json(
-        { message: "請輸入有效的台灣手機號碼（09 開頭共 10 碼）" },
+        { message: "請輸入有效的台灣手機號碼（09 開頭共 10 碼）", code: "phone_invalid" },
         { status: 400 },
       );
     }
@@ -228,7 +228,7 @@ export async function POST(req: Request) {
     const phoneOwner = await findCustomerByPhone(phone);
     if (phoneOwner?.id) {
       return NextResponse.json(
-        { message: "此手機號碼已註冊，請直接登入或使用第三方綁定既有帳號" },
+        { message: "此手機號碼已註冊，請直接登入或使用第三方綁定既有帳號", code: "phone_exists" },
         { status: 409 },
       );
     }
@@ -294,7 +294,11 @@ export async function POST(req: Request) {
         identifier: phone || email,
       });
       const out = NextResponse.json(
-        { message: data?.message || "WooCommerce 建立帳號失敗" },
+        {
+          message: data?.message || "WooCommerce 建立帳號失敗",
+          // 例：registration-error-email-exists（Email 已註冊）
+          code: String(data?.code || "woo_create_failed"),
+        },
         { status: res.status }
       );
       if (fail.cookieValue) {
@@ -406,7 +410,7 @@ export async function POST(req: Request) {
     } catch (e) {
       console.error("send verify email error:", e);
       return NextResponse.json(
-        { ok: false, message: "驗證信寄送失敗，請稍後重試或聯絡客服。" },
+        { ok: false, message: "驗證信寄送失敗，請稍後重試或聯絡客服。", code: "verify_mail_failed" },
         { status: 500 }
       );
     }
@@ -423,7 +427,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     console.error("register error:", err);
     return NextResponse.json(
-      { ok: false, message: err?.message || "伺服器錯誤" },
+      { ok: false, message: err?.message || "伺服器錯誤", code: "server_error" },
       { status: 500 }
     );
   }
