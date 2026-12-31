@@ -10,6 +10,7 @@ import {
   getSiteUrl,
 } from "@/lib/seo";
 import GoogleTagManager from "@/components/GoogleTagManager";
+import MetaPixel from "@/components/MetaPixel";
 import "./fonts.css";
 import "./globals.css";
 import ClientLayout from "./ClientLayout";
@@ -68,6 +69,7 @@ export default function RootLayout({
     <html lang="zh-Hant">
       <body className="min-h-screen bg-hover-bg font-sans text-slate-900 antialiased">
         <GoogleTagManager />
+        <MetaPixel />
         <ClientLayout>{children}</ClientLayout>
       </body>
     </html>
