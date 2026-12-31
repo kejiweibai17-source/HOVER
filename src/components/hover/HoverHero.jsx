@@ -575,7 +575,7 @@ function HeroMedia({ slide, isActive, dragging, shouldLoop, onEnded }) {
 function HeroSkeleton() {
   return (
     <section className="relative w-full overflow-hidden bg-[#111]">
-      <div className="aspect-[9/16] w-full animate-pulse bg-[#1a1a1a] md:aspect-video" />
+      <div className="aspect-[3/4] w-full animate-pulse bg-[#1a1a1a] md:aspect-[21/9]" />
     </section>
   );
 }
@@ -779,7 +779,8 @@ export default function HoverHero({ initialHero = null }) {
       <div
         ref={viewportRef}
         // 比例與後台裁切一致（手機 9:16、桌機 16:9），避免主圖上下被裁（例：模特兒的腳）
-        className={`relative aspect-[9/16] w-full overflow-hidden select-none [&_img]:pointer-events-none md:aspect-video ${
+        // 與後台 Hero Studio 裁切比例一致（手機 3:4、桌機 21:9），後台裁什麼前台就完整顯示什麼
+        className={`relative aspect-[3/4] w-full overflow-hidden select-none [&_img]:pointer-events-none md:aspect-[21/9] ${
           count > 1
             ? dragging
               ? "cursor-grabbing"
