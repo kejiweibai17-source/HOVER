@@ -71,6 +71,7 @@ function CategoryNavItem({ category }) {
       <Link
         href={category.href}
         className="inline-flex items-center text-[15px] xl:text-[16px] font-bold tracking-[0.12em] text-black transition-opacity hover:opacity-50"
+        style={category.accent ? { color: category.accent } : undefined}
       >
         {category.label}
       </Link>

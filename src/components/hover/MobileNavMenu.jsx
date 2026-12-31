@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import WishlistIcon from "@/components/hover/WishlistIcon";
 import HoverIcon from "@/components/hover/HoverIcon";
 
-const HIDDEN_MENU_SLUGS = new Set(["others"]);
+const HIDDEN_MENU_SLUGS = new Set([]);
 
 export default function MobileNavMenu({
   open,
@@ -62,6 +62,7 @@ export default function MobileNavMenu({
                   key={category.id}
                   href={category.href}
                   className={linkClass}
+                  style={category.accent ? { color: category.accent } : undefined}
                   onClick={onClose}
                 >
                   {category.label}

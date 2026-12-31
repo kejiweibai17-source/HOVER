@@ -189,6 +189,13 @@ export const PRODUCT_CATEGORY_SEO: Record<string, PublicPageSeo> = {
     description: "探索 HOVER 包袋系列，以簡約設計與實用機能，陪伴每個日常。",
     keywords: ["HOVER", "包袋", "包包"],
   },
+  others: {
+    path: "/products?category=others",
+    sitelinkName: "DRESS FOR LUCK",
+    title: "DRESS FOR LUCK｜HOVER",
+    description: "HOVER DRESS FOR LUCK 系列，為新的一年穿上好運。",
+    keywords: ["HOVER", "DRESS FOR LUCK"],
+  },
 };
 
 export function getProductCategorySeo(categorySlug: string): PublicPageSeo | null {

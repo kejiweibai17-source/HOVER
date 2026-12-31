@@ -23,12 +23,14 @@ export type NavCategory = {
   label: string;
   href: string;
   children: NavCategoryChild[];
+  /** 選單文字顏色（特別強調的分類，例如 DRESS FOR LUCK） */
+  accent?: string;
 };
 
 const HIDDEN_SLUGS = new Set(["uncategorized", "未分類"]);
 
 /** Navbar 顯示順序（ALL ITEMS 為獨立連結，不在此列） */
-const NAV_CATEGORY_ORDER = ["tops", "headwear", "socks", "bags"] as const;
+const NAV_CATEGORY_ORDER = ["tops", "headwear", "socks", "bags", "others"] as const;
 
 const NAV_MENU_SLUGS = new Set<string>(NAV_CATEGORY_ORDER);
 
@@ -37,6 +39,12 @@ const NAV_LABEL_OVERRIDES: Record<string, string> = {
   headwear: "HEADWEAR",
   socks: "SOCKS",
   bags: "BAG",
+  others: "DRESS FOR LUCK",
+};
+
+/** 選單特別顏色（slug → 色碼）；要換色改這裡即可 */
+const NAV_ACCENT_COLORS: Record<string, string> = {
+  others: "#c90000",
 };
 
 /** WooCommerce 無法讀取時的預設導覽 */
@@ -172,6 +180,7 @@ export function buildCategoryNav(categories: WooCategoryRaw[]): NavCategory[] {
       label: slugToNavLabel(parent.slug),
       href: `/products?category=${encodeURIComponent(parent.slug)}`,
       children,
+      accent: NAV_ACCENT_COLORS[normalizeCategorySlug(parent.slug)],
     };
   });
 }
